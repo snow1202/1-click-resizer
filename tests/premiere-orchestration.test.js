@@ -577,7 +577,7 @@ test("MTG makes one 4:5 Mintegral per source in Timeline/Mintegral/vN", () => {
   assert.strictEqual(res.results.length, 3);
   res.results.forEach(r => {
     assert.strictEqual(r.ratio, "4-5");
-    assert.ok(/ 4x5 Mintegral$/.test(r.name), r.name);
+    assert.ok(/^M_Veracomfort_v22\.[0-2]_1080x1350$/.test(r.name), r.name);
     assert.strictEqual(r.moved, 2);                       // text + MOGRT to the 4:5 guide
     assert.ok(!r.copy);
     assert.strictEqual(r.bin, "Timeline/Mintegral/v22");
@@ -596,7 +596,7 @@ test("MTG on a 4:5 source makes an untouched copy", () => {
   const r = res.results[0];
   assert.strictEqual(r.copy, true);
   assert.strictEqual(r.moved, 0);
-  assert.strictEqual(r.name, "Brand v5.0 [a][b] 4x5 Mintegral");
+  assert.strictEqual(r.name, "M_Brand_v5.0_1080x1350");
   assert.strictEqual(r.bin, "Timeline/MTG/v5");           // short convention (FB) -> MTG
 });
 

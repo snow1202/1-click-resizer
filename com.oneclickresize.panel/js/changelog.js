@@ -2,6 +2,10 @@
 // short lines per version. publish.sh refuses to release a version that has
 // no entry here, so add one BEFORE running it.
 window.RSZ_CHANGELOG = [
+  { v: "1.15.1", date: "2026-12-09", notes: [
+    "MTG: đặt tên theo rule Mintegral M_Brand_VideoID_size, vd M_SoftyGrace_v1.1_1080x1350",
+    "Bỏ [tên người] và chữ thêm sau version; \"vid\" đổi thành \"v\"; bản sao nguồn 4:5 cũng theo rule này"
+  ] },
   { v: "1.15.0", date: "2026-12-09", notes: [
     "Thêm nút MTG · Mintegral: tạo 1 bản 4:5, đuôi tên \"4x5 Mintegral\"",
     "Nguồn đã là 4:5 thì tạo bản sao y nguyên; xếp vào Bin Timeline › Mintegral › vN"

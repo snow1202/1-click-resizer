@@ -246,7 +246,7 @@ test("no ES3 reserved word is used as an identifier in any .jsx", () => {
   assert.deepStrictEqual(hits, []);
 });
 
-test("MTG (Mintegral) makes one 4:5 named with the full channel tag", () => {
+test("MTG (Mintegral) makes one 4:5 named M_<Brand>_<VideoID>_1080x1350", () => {
   var base = "DaisyBra v84.0 [c.p][t.n]";
   assert.deepStrictEqual(RSZ.targetsFor("MTG", "9-16", ["4-5"]), ["4-5"]);
   assert.deepStrictEqual(RSZ.targetsFor("MTG", "1-1", ["4-5"]), ["4-5"]);
@@ -255,10 +255,21 @@ test("MTG (Mintegral) makes one 4:5 named with the full channel tag", () => {
   assert.strictEqual(RSZ.isCopy("MTG", "4-5", "4-5"), true);
   // 16:9 still only becomes 1:1 (a GG target)
   assert.deepStrictEqual(RSZ.targetsFor("MTG", "16-9", ["4-5"]), []);
-  assert.strictEqual(RSZ.buildName(base + " 9x16 GG", "4-5", "MTG"), base + " 4x5 Mintegral");
-  // re-resizing a Mintegral sequence swaps cleanly, short MTG tag too
+  // Mintegral delivery rule: M_<Brand>_<VideoID>_<WxH>
+  assert.strictEqual(RSZ.buildName("SoftyGrace v1.1 [c.ngoc.nguyen][tung.thanhnguyen]", "4-5", "MTG"),
+    "M_SoftyGrace_v1.1_1080x1350");
+  assert.strictEqual(RSZ.buildName(base + " 9x16 GG", "4-5", "MTG"), "M_DaisyBra_v84.0_1080x1350");
+  assert.strictEqual(RSZ.buildName("Softy Grace v2 [a]", "4-5", "MTG"), "M_SoftyGrace_v2_1080x1350");
+  assert.strictEqual(RSZ.buildName("Veracomfort vid 22.0 [a][b] 9x16", "4-5", "MTG"), "M_Veracomfort_v22.0_1080x1350");
+  assert.strictEqual(RSZ.buildName("SoftyGrace v1.1 hook2 [a]", "4-5", "MTG"), "M_SoftyGrace_v1.1_1080x1350");
+  assert.strictEqual(RSZ.buildName("Promo Cut [a]", "4-5", "MTG"), "M_Promo_Cut_1080x1350");
+  // re-running MTG on an M_ sequence keeps it, old-style names still strip
+  assert.strictEqual(RSZ.buildName("M_SoftyGrace_v1.1_1080x1350", "4-5", "MTG"), "M_SoftyGrace_v1.1_1080x1350");
+  assert.strictEqual(RSZ.buildName(base + " 4x5 MTG", "4-5", "MTG"), "M_DaisyBra_v84.0_1080x1350");
+  assert.strictEqual(RSZ.buildName("M_Veracomfort_vid22.0_1080x1350", "4-5", "MTG"), "M_Veracomfort_v22.0_1080x1350");
   assert.strictEqual(RSZ.buildName(base + " 4x5 Mintegral", "1-1", "GG"), base + " 1x1 GG");
-  assert.strictEqual(RSZ.buildName(base + " 4x5 MTG", "4-5", "MTG"), base + " 4x5 Mintegral");
+  // the bin version still reads from an M_ name
+  assert.strictEqual(RSZ.versionOf("M_SoftyGrace_v1.1_1080x1350"), 1);
   assert.strictEqual(RSZ.stripTrailingRatioLabel("Promo Mintegral"), "Promo Mintegral");
   // bins: Mintegral / MTG, following the project's own convention
   assert.ok(RSZ.isPlatformBinName("mintegral", "MTG"));

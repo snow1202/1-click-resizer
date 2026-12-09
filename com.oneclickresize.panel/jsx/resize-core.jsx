@@ -170,10 +170,34 @@ var RSZ = (function () {
   // targetLabel is an internal ratio key ("9-16"); the suffix uses LABELS.
   // platform (optional) appends a trailing tag, e.g. "GG" -> "... 4x5 GG".
   function buildName(originalName, targetLabel, platform) {
+    if (platform === "MTG") { return mintegralName(originalName, targetLabel); }
     var suffix = LABELS[targetLabel] || targetLabel;
     var out = stripTrailingRatioLabel(originalName) + " " + suffix;
     if (platform) { out += " " + (PLATFORM_SUFFIX[platform] || platform); }
     return out;
+  }
+
+  function trimSpaces(s) { return String(s).replace(/^\s+|\s+$/g, ""); }
+
+  // Mintegral's delivery rule: "M_<Brand>_<VideoID>_<WxH>", e.g.
+  // "SoftyGrace v1.1 [c.ngoc.nguyen][tung.thanhnguyen]" -> "M_SoftyGrace_v1.1_1080x1350".
+  // Brand = everything before the version token (spaces removed), Video ID =
+  // the version token written as "v…" ("vid 22.0" -> "v22.0"); [credit] groups
+  // and any words after the version are dropped.
+  // An "M_…_WxH" name (re-running MTG) just swaps its size.
+  function mintegralName(originalName, targetLabel) {
+    var r = RATIOS[targetLabel];
+    var size = r ? (r.w + "x" + r.h) : (LABELS[targetLabel] || targetLabel);
+    var s = trimSpaces(stripTrailingRatioLabel(originalName));
+    if (/^M_/.test(s)) {
+      return s.replace(/_\d+x\d+$/, "").replace(/_vid(?=\d)/i, "_v") + "_" + size;
+    }
+    s = trimSpaces(s.replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " "));
+    var m = s.match(/(^|\s)v(?:id)?\s*(\d+(?:\.\d+)*)(?=\s|$)/i);
+    if (!m) { return "M_" + s.replace(/\s+/g, "_") + "_" + size; }
+    var at = m.index + m[1].length;
+    var brand = trimSpaces(s.substring(0, at)).replace(/\s+/g, "");
+    return "M_" + (brand ? brand + "_" : "") + "v" + m[2] + "_" + size;
   }
 
   // A clip is treated as a logo when its name contains any of these hints
@@ -321,6 +345,7 @@ var RSZ = (function () {
     describeRatio: describeRatio,
     stripTrailingRatioLabel: stripTrailingRatioLabel,
     buildName: buildName,
+    mintegralName: mintegralName,
     clamp01: clamp01,
     PLATFORM_TAGS: PLATFORM_TAGS,
     PLATFORM_TARGETS: PLATFORM_TARGETS,
