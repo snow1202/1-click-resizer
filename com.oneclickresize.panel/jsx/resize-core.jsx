@@ -23,20 +23,25 @@ var RSZ = (function () {
   // form), so re-resizing a file named either way swaps cleanly.
   var STRIP_SUFFIXES = ["9x16", "4x5", "1x1", "2x3", "16x9", "9-16", "4-5", "1-1", "2-3", "16-9"];
   // Platform tags appended after the ratio label, e.g. "... 4x5 GG".
-  var PLATFORM_TAGS = ["GG", "FB", "PIN"];
+  // "Mintegral"/"MTG" are stripped too, so a Mintegral copy re-resizes cleanly.
+  var PLATFORM_TAGS = ["GG", "FB", "PIN", "Mintegral", "MTG"];
+  // The tag a platform writes after the ratio label, when it isn't the key
+  // itself: Mintegral files are named "… 4x5 Mintegral" (like "… Applovin").
+  var PLATFORM_SUFFIX = { "MTG": "Mintegral" };
   // Which ratios each button may produce. The source's own ratio is always
   // dropped, so FB from a 1:1 source offers BOTH 9:16 and 4:5, while FB from
   // 9:16 offers only 4:5.
   var PLATFORM_TARGETS = {
     "GG":  ["9-16", "4-5", "1-1"],   // Google
     "FB":  ["9-16", "4-5"],          // Facebook
-    "PIN": ["2-3"]                   // Pinterest
+    "PIN": ["2-3"],                  // Pinterest
+    "MTG": ["4-5"]                   // Mintegral
   };
 
   // Platforms where ticking the source's OWN ratio makes a plain copy (no
   // reframe, no layout) — e.g. GG on a 9:16 source with 9:16 ticked gives a
   // "… 9x16 GG" sequence filed in the Google bin, saving a manual copy.
-  var PLATFORM_COPY_SAME = { "GG": true };
+  var PLATFORM_COPY_SAME = { "GG": true, "MTG": true };
 
   function contains(arr, v) {
     if (!arr) { return false; }
@@ -167,7 +172,7 @@ var RSZ = (function () {
   function buildName(originalName, targetLabel, platform) {
     var suffix = LABELS[targetLabel] || targetLabel;
     var out = stripTrailingRatioLabel(originalName) + " " + suffix;
-    if (platform) { out += " " + platform; }
+    if (platform) { out += " " + (PLATFORM_SUFFIX[platform] || platform); }
     return out;
   }
 
@@ -199,7 +204,8 @@ var RSZ = (function () {
   var PLATFORM_BIN_NAMES = {
     GG:  ["Google", "GG"],
     FB:  ["Facebook", "FB", "Meta"],
-    PIN: ["Pinterest", "PIN"]
+    PIN: ["Pinterest", "PIN"],
+    MTG: ["Mintegral", "MTG"]
   };
 
   function lc(s) { return String(s === undefined || s === null ? "" : s).toLowerCase().replace(/^\s+|\s+$/g, ""); }
@@ -318,6 +324,7 @@ var RSZ = (function () {
     clamp01: clamp01,
     PLATFORM_TAGS: PLATFORM_TAGS,
     PLATFORM_TARGETS: PLATFORM_TARGETS,
+    PLATFORM_SUFFIX: PLATFORM_SUFFIX,
     PLATFORM_COPY_SAME: PLATFORM_COPY_SAME,
     SOURCE_RATIOS: SOURCE_RATIOS,
     SOURCE_LIMITS: SOURCE_LIMITS,

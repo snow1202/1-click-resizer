@@ -568,3 +568,41 @@ test("FB on a 16:9 source explains it only resizes to 1:1", () => {
   assert.strictEqual(res.results[0].error, "SOURCE_LIMIT");
   assert.strictEqual(res.results[0].allowed, "1-1");
 });
+
+test("MTG makes one 4:5 Mintegral per source in Timeline/Mintegral/vN", () => {
+  const env = setup();
+  teamProject(env, 22);
+  const res = JSON.parse(RSZ_runResizeMTG(1, 0.3));
+  assert.strictEqual(res.platform, "MTG");
+  assert.strictEqual(res.results.length, 3);
+  res.results.forEach(r => {
+    assert.strictEqual(r.ratio, "4-5");
+    assert.ok(/ 4x5 Mintegral$/.test(r.name), r.name);
+    assert.strictEqual(r.moved, 2);                       // text + MOGRT to the 4:5 guide
+    assert.ok(!r.copy);
+    assert.strictEqual(r.bin, "Timeline/Mintegral/v22");
+  });
+  // Timeline uses full names (Google/Facebook/Pinterest) -> "Mintegral", created once
+  assert.deepStrictEqual(env.created, ["Timeline/Mintegral", "Mintegral/v22"]);
+});
+
+test("MTG on a 4:5 source makes an untouched copy", () => {
+  const env = setup();
+  const seq = env.makeSeq("Brand v5.0 [a][b] 4x5 FB", 1080, 1350);
+  env.rootChildren.push(env.makeBin("Timeline", [env.makeBin("FB", [env.makeBin("v5", [seq.projectItem])])]));
+  env.select([seq.projectItem]);
+  const res = JSON.parse(RSZ_runResize("MTG", "4-5", 1, 0.5, 0.3, 0.5, 0.5));
+  assert.strictEqual(res.results.length, 1);
+  const r = res.results[0];
+  assert.strictEqual(r.copy, true);
+  assert.strictEqual(r.moved, 0);
+  assert.strictEqual(r.name, "Brand v5.0 [a][b] 4x5 Mintegral");
+  assert.strictEqual(r.bin, "Timeline/MTG/v5");           // short convention (FB) -> MTG
+});
+
+test("MTG on a 16:9 source explains it only resizes to 1:1", () => {
+  const env = setup();
+  landscapeProject(env);
+  const res = JSON.parse(RSZ_runResize("MTG", "4-5", 1, 0.5, 0.5, 0.5, 0.5));
+  assert.strictEqual(res.results[0].error, "SOURCE_LIMIT");
+});

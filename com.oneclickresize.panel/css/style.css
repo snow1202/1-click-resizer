@@ -74,6 +74,10 @@ html,body{height:100%;margin:0}
 .modeseg .seg{flex:1;min-width:0;border:1px solid var(--line);background:var(--panel-2);color:var(--txt-dim);border-radius:999px;padding:7px 4px;font-family:var(--mono);font-size:9.5px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
 .modeseg .seg:hover{color:var(--txt)}
 .modeseg .seg.active{color:var(--accent);border-color:var(--accent-line);background:var(--accent-deep)}
+.modeseg .seg b{font-weight:inherit}
+/* Four channels don't fit "GG · Google" in a narrow panel: keep just the tag
+   (the tooltip names the channel). */
+@media (max-width:440px){.modeseg .seg .full{display:none}}
 .resize{width:100%;border:1.5px solid var(--accent);background:linear-gradient(180deg,var(--accent-btn-a),var(--accent-btn-b));color:var(--accent);
   font-family:var(--sans);font-weight:600;font-size:14px;letter-spacing:.14em;text-transform:uppercase;
   padding:15px 0;border-radius:var(--r);cursor:pointer;transition:transform .08s ease,box-shadow .18s ease,background .18s ease}

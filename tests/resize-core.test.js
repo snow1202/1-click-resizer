@@ -245,3 +245,24 @@ test("no ES3 reserved word is used as an identifier in any .jsx", () => {
   });
   assert.deepStrictEqual(hits, []);
 });
+
+test("MTG (Mintegral) makes one 4:5 named with the full channel tag", () => {
+  var base = "DaisyBra v84.0 [c.p][t.n]";
+  assert.deepStrictEqual(RSZ.targetsFor("MTG", "9-16", ["4-5"]), ["4-5"]);
+  assert.deepStrictEqual(RSZ.targetsFor("MTG", "1-1", ["4-5"]), ["4-5"]);
+  // a 4:5 source gets an untouched copy
+  assert.deepStrictEqual(RSZ.targetsFor("MTG", "4-5", ["4-5"]), ["4-5"]);
+  assert.strictEqual(RSZ.isCopy("MTG", "4-5", "4-5"), true);
+  // 16:9 still only becomes 1:1 (a GG target)
+  assert.deepStrictEqual(RSZ.targetsFor("MTG", "16-9", ["4-5"]), []);
+  assert.strictEqual(RSZ.buildName(base + " 9x16 GG", "4-5", "MTG"), base + " 4x5 Mintegral");
+  // re-resizing a Mintegral sequence swaps cleanly, short MTG tag too
+  assert.strictEqual(RSZ.buildName(base + " 4x5 Mintegral", "1-1", "GG"), base + " 1x1 GG");
+  assert.strictEqual(RSZ.buildName(base + " 4x5 MTG", "4-5", "MTG"), base + " 4x5 Mintegral");
+  assert.strictEqual(RSZ.stripTrailingRatioLabel("Promo Mintegral"), "Promo Mintegral");
+  // bins: Mintegral / MTG, following the project's own convention
+  assert.ok(RSZ.isPlatformBinName("mintegral", "MTG"));
+  assert.ok(RSZ.isPlatformBinName("MTG", "MTG"));
+  assert.strictEqual(RSZ.platformBinName("MTG", ["Google", "Facebook"]), "Mintegral");
+  assert.strictEqual(RSZ.platformBinName("MTG", ["GG", "FB"]), "MTG");
+});

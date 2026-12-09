@@ -2,6 +2,10 @@
 // short lines per version. publish.sh refuses to release a version that has
 // no entry here, so add one BEFORE running it.
 window.RSZ_CHANGELOG = [
+  { v: "1.15.0", date: "2026-12-09", notes: [
+    "Thêm nút MTG · Mintegral: tạo 1 bản 4:5, đuôi tên \"4x5 Mintegral\"",
+    "Nguồn đã là 4:5 thì tạo bản sao y nguyên; xếp vào Bin Timeline › Mintegral › vN"
+  ] },
   { v: "1.14.0", date: "2026-11-26", notes: [
     "GG: nhận nguồn 16:9, resize sang 1:1 (giữ scale nền, text canh guide 1:1)",
     "Nguồn 16:9 chỉ hiện ô 1:1; đổi đuôi 16x9 thành 1x1 GG"

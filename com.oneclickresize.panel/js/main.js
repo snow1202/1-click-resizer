@@ -295,21 +295,22 @@
   }
 
   // What each button can produce; mirrors RSZ.PLATFORM_TARGETS in the jsx layer.
-  var MODE_TARGETS = { GG: ["9-16", "4-5", "1-1"], FB: ["9-16", "4-5"], PIN: ["2-3"] };
+  var MODE_TARGETS = { GG: ["9-16", "4-5", "1-1"], FB: ["9-16", "4-5"], PIN: ["2-3"], MTG: ["4-5"] };
   var MODE_SUB = {
     GG: "Google · 9:16 / 4:5 / 1:1",
     FB: "Facebook · 9:16 / 4:5",
-    PIN: "Pinterest · 2:3"
+    PIN: "Pinterest · 2:3",
+    MTG: "Mintegral · 4:5"
   };
   var CHIP_LABEL = { "9-16": "9:16", "4-5": "4:5", "1-1": "1:1", "2-3": "2:3", "16-9": "16:9" };
 
-  // The ratios the user left ticked for this mode. PIN has a single fixed output,
-  // so it ignores the chips entirely. Hidden ratios stay in the list on purpose:
+  // The ratios the user left ticked for this mode. PIN and MTG have a single
+  // fixed output, so they ignore the chips entirely. Hidden ratios stay in the list on purpose:
   // in a mixed batch a ratio that is the source for one sequence is still a
   // valid target for another, and the jsx drops it per-sequence anyway.
   function tickedTargets(mode) {
     var all = MODE_TARGETS[mode] || [];
-    if (mode === "PIN") { return all.slice(); }
+    if (SINGLE_OUTPUT[mode]) { return all.slice(); }
     var on = window.RSZ_RATIOS || {};
     var out = [];
     for (var i = 0; i < all.length; i++) { if (on[all[i]] !== false) { out.push(all[i]); } }
@@ -320,7 +321,9 @@
   // the Google bin). Elsewhere offering "9:16" when the selection IS 9:16 is
   // noise, so that chip is hidden — but only when EVERY selected sequence shares
   // the ratio. With a mixed selection each ratio is still a real target.
-  var MODE_COPY_SAME = { GG: true };   // mirrors RSZ.PLATFORM_COPY_SAME
+  var MODE_COPY_SAME = { GG: true, MTG: true };   // mirrors RSZ.PLATFORM_COPY_SAME
+  // Modes with one fixed output: no chips to choose from.
+  var SINGLE_OUTPUT = { PIN: true, MTG: true };
 
   function isSourceChip(key) {
     var src = window.RSZ_SRC_RATIOS || [];
@@ -353,12 +356,12 @@
     return out;
   }
 
-  // Chips for the current mode. Hidden for PIN (nothing to choose).
+  // Chips for the current mode. Hidden for PIN / MTG (nothing to choose).
   function renderTargets() {
     var box = document.getElementById("targets");
     if (!box) { return; }
     var mode = window.RSZ_MODE;
-    if (mode === "PIN") { box.style.display = "none"; box.innerHTML = ""; return; }
+    if (SINGLE_OUTPUT[mode]) { box.style.display = "none"; box.innerHTML = ""; return; }
     var all = visibleTargets(mode);
     if (!all.length) { box.style.display = "none"; box.innerHTML = ""; return; }
     box.style.display = "flex";
@@ -389,7 +392,7 @@
   // Reflect the current mode on the toggle, the chips and the button sub-label.
   function renderMode() {
     var mode = window.RSZ_MODE;
-    var ids = { GG: "mode-gg", FB: "mode-fb", PIN: "mode-pin" };
+    var ids = { GG: "mode-gg", FB: "mode-fb", PIN: "mode-pin", MTG: "mode-mtg" };
     for (var k in ids) {
       if (!ids.hasOwnProperty(k)) { continue; }
       var el = document.getElementById(ids[k]);
@@ -408,7 +411,7 @@
 
   window.initPanel = function () {
     document.getElementById("go").addEventListener("click", run);
-    var segIds = { GG: "mode-gg", FB: "mode-fb", PIN: "mode-pin" };
+    var segIds = { GG: "mode-gg", FB: "mode-fb", PIN: "mode-pin", MTG: "mode-mtg" };
     for (var mk in segIds) {
       if (!segIds.hasOwnProperty(mk)) { continue; }
       (function (m) {
@@ -453,7 +456,7 @@
       "1-1":  gnum(g["1-1"], 0.5),
       "2-3":  gnum(g["2-3"], 0.5)
     };
-    window.RSZ_MODE = (s.mode === "PIN" || s.mode === "FB") ? s.mode : "GG";
+    window.RSZ_MODE = MODE_TARGETS[s.mode] ? s.mode : "GG";
     window.RSZ_AUTO = s.auto !== false;   // default: on
     // Which target ratios stay ticked. Absent = ticked, so a fresh install keeps
     // the old "make everything" behaviour.

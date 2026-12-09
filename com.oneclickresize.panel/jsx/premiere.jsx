@@ -542,7 +542,7 @@ function RSZ_parseList(csv) {
   return out;
 }
 
-// The one entry point. `platform` is "GG" | "FB" | "PIN"; `wantedCsv` is the
+// The one entry point. `platform` is "GG" | "FB" | "PIN" | "MTG"; `wantedCsv` is the
 // ticked ratio list (blank = all of that platform's ratios). Every selected
 // sequence is processed, each with its own ratio, guide and bin; a source whose
 // ratio isn't recognised is reported on its own row instead of aborting the run.
@@ -605,4 +605,7 @@ function RSZ_runResizeFB(bgTrack, guide9, guide45) {
 }
 function RSZ_runResizePIN(bgTrack, guide23) {
   return RSZ_runResize("PIN", "", bgTrack, 0.5, 0.5, 0.5, guide23);
+}
+function RSZ_runResizeMTG(bgTrack, guide45) {
+  return RSZ_runResize("MTG", "4-5", bgTrack, 0.5, guide45, 0.5, 0.5);
 }
