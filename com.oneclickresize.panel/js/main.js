@@ -199,7 +199,8 @@
       row.querySelector(".oinfo b").textContent =
         r.name || r.src || (RATIO_DISPLAY[r.ratio] || r.ratio);
       var sub = RATIO_DISPLAY[r.ratio] || r.ratio || "";
-      if (ok && r.copy) { sub += " · bản sao, không resize"; }
+      if (ok && r.frame) { sub += " · khung trống, bản 4:5 ở V1/A1 (fit to frame)"; }
+      else if (ok && r.copy) { sub += " · bản sao, không resize"; }
       else if (ok && r.moved) { sub += " · đã canh " + r.moved + " lớp"; }
       if (ok && r.bin) { sub += " · bin: " + r.bin; }
       if (!ok) {
@@ -209,6 +210,12 @@
           ? "bỏ qua — nguồn " + (CHIP_LABEL[r.ratio] || r.ratio) + " chỉ resize được sang "
             + String(r.allowed || "").split(",").map(function (k) { return CHIP_LABEL[k] || k; }).join(" / ")
             + " (chế độ GG)"
+          : r.error === "FRAME_UNSUPPORTED"
+          ? "chưa tạo được khung 16:9 — Premiere bản này thiếu lệnh tạo sequence, anh tạo tay giúp"
+          : r.error === "FRAME_NO_INNER"
+          ? "không tạo được khung 16:9 vì bản 4:5 bị lỗi"
+          : r.frame
+          ? "không tạo được khung 16:9 (bản 4:5 vẫn có)"
           : r.error === "NO_TARGET_SELECTED"
           ? "bỏ qua — không còn size nào được tick cho nguồn này"
           : "không tạo được";
@@ -295,12 +302,12 @@
   }
 
   // What each button can produce; mirrors RSZ.PLATFORM_TARGETS in the jsx layer.
-  var MODE_TARGETS = { GG: ["9-16", "4-5", "1-1"], FB: ["9-16", "4-5"], PIN: ["2-3"], MTG: ["4-5"] };
+  var MODE_TARGETS = { GG: ["9-16", "4-5", "1-1", "16-9"], FB: ["9-16", "4-5"], PIN: ["2-3"], MTG: ["4-5"] };
   var MODE_SUB = {
-    GG: "Google · 9:16 / 4:5 / 1:1",
+    GG: "Google · 9:16 / 4:5 / 1:1 / 16:9",
     FB: "Facebook · 9:16 / 4:5",
     PIN: "Pinterest · 2:3",
-    MTG: "Mintegral · 4:5"
+    MTG: "Mintegral · 4:5 + khung 16:9"
   };
   var CHIP_LABEL = { "9-16": "9:16", "4-5": "4:5", "1-1": "1:1", "2-3": "2:3", "16-9": "16:9" };
 
@@ -373,7 +380,10 @@
         b.type = "button";
         b.className = "tchip" + (on[key] !== false ? " on" : "");
         b.innerHTML = '<span class="tick">✓</span>' + (CHIP_LABEL[key] || key);
-        if (isSourceChip(key)) {
+        if (key === "16-9") {
+          b.setAttribute("data-tip", "Khung 1920×1080 trống (đuôi 16x9 GG) chứa bản 4:5 GG ở V1/A1, fit to frame — "
+            + "để thêm ảnh 2 bên. Tick 16:9 thì bản 4:5 luôn được tạo kèm (nguồn đã là 4:5 thì đặt chính nguồn vào).");
+        } else if (isSourceChip(key)) {
           b.innerHTML += '<span class="tcopy">bản sao</span>';
           b.setAttribute("data-tip", "Sequence nguồn đã là " + (CHIP_LABEL[key] || key)
             + " — tạo 1 bản sao y nguyên (không resize, không dịch text), đặt tên đuôi GG và xếp vào Bin Google.");

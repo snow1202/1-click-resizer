@@ -2,6 +2,11 @@
 // short lines per version. publish.sh refuses to release a version that has
 // no entry here, so add one BEFORE running it.
 window.RSZ_CHANGELOG = [
+  { v: "1.16.0", date: "2026-12-09", notes: [
+    "MTG: tạo thêm sequence khung 1920×1080 (30fps) chứa bản 4:5 ở V1/A1, fit to frame",
+    "Khung đặt tên M_Brand_vX_1920x1080, xếp cùng Bin với bản 4:5 — chỉ việc thêm ảnh 2 bên",
+    "GG: thêm ô tick 16:9 — khung 1920×1080 \"… 16x9 GG\" chứa bản 4:5 GG, fit to frame"
+  ] },
   { v: "1.15.1", date: "2026-12-09", notes: [
     "MTG: đặt tên theo rule Mintegral M_Brand_VideoID_size, vd M_SoftyGrace_v1.1_1080x1350",
     "Bỏ [tên người] và chữ thêm sau version; \"vid\" đổi thành \"v\"; bản sao nguồn 4:5 cũng theo rule này"

@@ -32,7 +32,7 @@
 - **Rename** — swaps the trailing ratio label, e.g. `Clip 9x16` → `Clip 4x5`.
 - **Same bin** — new sequences land in the same bin as the source, not the project root.
 - **Batch** — select several sequences in the Project panel and all of them are resized in one click.
-- **Per-platform buttons** — **GG** (9:16 / 4:5 / 1:1), **FB** (9:16 ⇄ 4:5), **PIN** (2:3) and **MTG** (Mintegral, 4:5); the name suffix follows, e.g. `… 4x5 FB`. Mintegral uses its own delivery rule: `SoftyGrace v1.1 [..]` → `M_SoftyGrace_v1.1_1080x1350`.
+- **Per-platform buttons** — **GG** (9:16 / 4:5 / 1:1, plus an optional 16:9 frame `… 16x9 GG` — 1920×1080 holding the 4:5 GG, fit to frame), **FB** (9:16 ⇄ 4:5), **PIN** (2:3) and **MTG** (Mintegral, 4:5); the name suffix follows, e.g. `… 4x5 FB`. Mintegral uses its own delivery rule: `SoftyGrace v1.1 [..]` → `M_SoftyGrace_v1.1_1080x1350`, plus a blank 1920×1080 frame `M_SoftyGrace_v1.1_1920x1080` holding the 4:5 on V1/A1 (fit to frame), ready for the side images.
 - **Pick the sizes** — tick only the ratios you want, so no unwanted sequence is created (and none to delete).
 - **Your accent colour** — set the panel's tone from a colour picker in Settings.
 - **Background kept at its scale** — never over-scaled or cropped. Standard 9:16-source footage fills the 9:16 frame as-is; a non-matching background can be “Fill frame”-d by hand in one click.
@@ -70,7 +70,7 @@ Then quit Premiere fully (Cmd+Q), reopen → **Window → Extensions → 1-Click
 - **Đổi tên** — thay nhãn ratio ở cuối, vd `Clip 9x16` → `Clip 4x5`.
 - **Cùng bin** — sequence mới nằm ngay trong bin của sequence gốc, không rơi ra ngoài cùng.
 - **Chọn nhiều** — chọn nhiều sequence trong Project panel, một cú click resize hết.
-- **Nút theo nền tảng** — **GG** (9:16 / 4:5 / 1:1), **FB** (9:16 ⇄ 4:5), **PIN** (2:3) và **MTG** (Mintegral, 4:5); hậu tố tên đi kèm, vd `… 4x5 FB`. Riêng Mintegral đặt tên theo rule của kênh: `SoftyGrace v1.1 [..]` → `M_SoftyGrace_v1.1_1080x1350`.
+- **Nút theo nền tảng** — **GG** (9:16 / 4:5 / 1:1, thêm ô tick 16:9 — khung 1920×1080 `… 16x9 GG` chứa bản 4:5 GG, fit to frame), **FB** (9:16 ⇄ 4:5), **PIN** (2:3) và **MTG** (Mintegral, 4:5); hậu tố tên đi kèm, vd `… 4x5 FB`. Riêng Mintegral đặt tên theo rule của kênh: `SoftyGrace v1.1 [..]` → `M_SoftyGrace_v1.1_1080x1350`, kèm sequence khung 1920×1080 `M_SoftyGrace_v1.1_1920x1080` chứa bản 4:5 ở V1/A1 (fit to frame) để thêm ảnh 2 bên.
 - **Tick chọn size** — chỉ tạo đúng ratio bạn cần, khỏi sinh thừa rồi phải xoá.
 - **Chọn tông màu** — đổi màu nhấn của panel bằng bảng chọn màu trong Settings.
 - **Giữ nguyên scale nền** — không phóng lố, không cắt. Footage 9:16 gốc sẽ lấp đầy khung 9:16 y như cũ; nền khác tỉ lệ thì bạn tự "Fill frame" 1 click.

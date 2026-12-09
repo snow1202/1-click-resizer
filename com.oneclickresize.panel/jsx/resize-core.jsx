@@ -32,7 +32,7 @@ var RSZ = (function () {
   // dropped, so FB from a 1:1 source offers BOTH 9:16 and 4:5, while FB from
   // 9:16 offers only 4:5.
   var PLATFORM_TARGETS = {
-    "GG":  ["9-16", "4-5", "1-1"],   // Google
+    "GG":  ["9-16", "4-5", "1-1", "16-9"],   // Google (16-9 = landscape frame)
     "FB":  ["9-16", "4-5"],          // Facebook
     "PIN": ["2-3"],                  // Pinterest
     "MTG": ["4-5"]                   // Mintegral
@@ -42,6 +42,13 @@ var RSZ = (function () {
   // reframe, no layout) — e.g. GG on a 9:16 source with 9:16 ticked gives a
   // "… 9x16 GG" sequence filed in the Google bin, saving a manual copy.
   var PLATFORM_COPY_SAME = { "GG": true, "MTG": true };
+
+  // A "16-9" target is not a reframe: it is a blank 1920×1080 sequence with
+  // another output nested on V1/A1, fit to frame, so the editor can add side
+  // images. PLATFORM_FRAME names the ratio nested inside — GG frames its 4:5.
+  // (MTG builds its frame unconditionally, outside the target list.)
+  var FRAME_TARGET = "16-9";
+  var PLATFORM_FRAME = { "GG": "4-5" };
 
   function contains(arr, v) {
     if (!arr) { return false; }
@@ -138,18 +145,35 @@ var RSZ = (function () {
     var out = [];
     for (var i = 0; i < base.length; i++) {
       var t = base[i];
-      // Limits cover the 9:16/4:5/1:1 family only — PIN's 2:3 takes any source.
-      if (limit && contains(ORDER, t) && !contains(limit, t)) { continue; }
-      if (t === sourceRatio && !(PLATFORM_COPY_SAME[platform] && wanted && contains(wanted, t))) { continue; }
+      // Limits cover the 9:16/4:5/1:1 family and the 16:9 frame — PIN's 2:3
+      // takes any source.
+      if (limit && (contains(ORDER, t) || t === FRAME_TARGET) && !contains(limit, t)) { continue; }
+      if (t === FRAME_TARGET) {
+        if (sourceRatio === FRAME_TARGET) { continue; }   // already landscape
+        if (!(wanted && wanted.length)) { continue; }     // only when ticked, like copies
+      } else if (t === sourceRatio && !(PLATFORM_COPY_SAME[platform] && wanted && contains(wanted, t))) { continue; }
       if (wanted && wanted.length && !contains(wanted, t)) { continue; }
       out.push(t);
+    }
+    // The frame needs its inner ratio: make it even if unticked, unless the
+    // source already IS that ratio (then the source itself is nested).
+    var inner = PLATFORM_FRAME[platform];
+    if (inner && contains(out, FRAME_TARGET) && inner !== sourceRatio && !contains(out, inner)) {
+      var withInner = [];
+      for (var k = 0; k < out.length; k++) {
+        if (out[k] === FRAME_TARGET) { withInner.push(inner); }
+        withInner.push(out[k]);
+      }
+      out = withInner;
     }
     return out;
   }
 
   function isCopy(platform, sourceRatio, target) {
-    return !!(PLATFORM_COPY_SAME[platform] && sourceRatio && target === sourceRatio);
+    return !!(PLATFORM_COPY_SAME[platform] && sourceRatio && target === sourceRatio && target !== FRAME_TARGET);
   }
+
+  function isFrame(target) { return target === FRAME_TARGET; }
 
   // Strip a trailing "<ratio>" or "<ratio> <platform>" label so re-resizing (or
   // switching GG/FB/PIN) swaps cleanly. A platform tag (GG/PIN) is only stripped
@@ -175,6 +199,13 @@ var RSZ = (function () {
     var out = stripTrailingRatioLabel(originalName) + " " + suffix;
     if (platform) { out += " " + (PLATFORM_SUFFIX[platform] || platform); }
     return out;
+  }
+
+  // Scale percent that fits a w×h picture inside a fw×fh frame ("Fit to
+  // Frame"): 1080×1350 in 1920×1080 -> 80.
+  function fitScale(w, h, fw, fh) {
+    if (!w || !h) { return 100; }
+    return Math.round(Math.min(fw / w, fh / h) * 100000) / 1000;
   }
 
   function trimSpaces(s) { return String(s).replace(/^\s+|\s+$/g, ""); }
@@ -346,6 +377,10 @@ var RSZ = (function () {
     stripTrailingRatioLabel: stripTrailingRatioLabel,
     buildName: buildName,
     mintegralName: mintegralName,
+    fitScale: fitScale,
+    isFrame: isFrame,
+    FRAME_TARGET: FRAME_TARGET,
+    PLATFORM_FRAME: PLATFORM_FRAME,
     clamp01: clamp01,
     PLATFORM_TAGS: PLATFORM_TAGS,
     PLATFORM_TARGETS: PLATFORM_TARGETS,

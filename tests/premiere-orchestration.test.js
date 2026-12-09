@@ -42,13 +42,14 @@ function setup() {
   //   TEXT ITSELF (real Premiere behaviour) leaving "Vector Motion" as the marker.
   function makeClip(name, kind) {
     const pos = [0.5, 0.5];
+    let scale = 100;
     const comps = [{
       displayName: "Motion",
       properties: arrayLike([
         { displayName: "Position",
           getValue: () => pos.slice(),
           setValue: (v) => { pos[0] = v[0]; pos[1] = v[1]; } },
-        { displayName: "Scale", getValue: () => 100, setValue: () => {} }
+        { displayName: "Scale", getValue: () => scale, setValue: (v) => { scale = v; } }
       ])
     }];
     if (kind === "mogrt") {
@@ -57,7 +58,7 @@ function setup() {
       comps.push({ displayName: "Vector Motion", properties: arrayLike([]) });
       comps.push({ displayName: name, properties: arrayLike([]) });  // named after the text
     }
-    return { name, components: arrayLike(comps), y: () => pos[1] };
+    return { name, components: arrayLike(comps), y: () => pos[1], scale: () => scale };
   }
 
   // A sequence's clips as data, so clone() can rebuild the SAME shape (the real
@@ -70,7 +71,7 @@ function setup() {
      ["fav video logo", "mogrt"]]
   ];
 
-  function makeSeq(name, w, h, spec) {
+  function makeSeq(name, w, h, spec, audioSpec) {
     const st = { videoFrameWidth: w, videoFrameHeight: h };
     const shape = spec || DEFAULT_SPEC;
     const seq = {
@@ -81,6 +82,7 @@ function setup() {
       videoTracks: arrayLike(
         shape.map(track => ({ clips: arrayLike(track.map(([n, k]) => makeClip(n, k))) })),
         "numTracks"),
+      audioTracks: arrayLike((audioSpec || []).map(track => ({ clips: arrayLike(track.map(n => ({ name: n }))) })), "numTracks"),
       // Real clone() returns nothing and drops the copy at the project ROOT.
       clone() {
         const copy = makeSeq(this.name + " Copy", st.videoFrameWidth, st.videoFrameHeight, shape);
@@ -88,7 +90,8 @@ function setup() {
       }
     };
     seq.projectItem = {
-      nodeId: nid(), name, type: 1,
+      nodeId: nid(), type: 1,
+      get name() { return seq.name; },      // real Premiere keeps both names in sync
       isSequence: () => true,
       moveBin: (dest) => { moves.push({ seq: seq.name, bin: dest.name }); }
     };
@@ -96,6 +99,7 @@ function setup() {
     return seq;
   }
 
+  const frames = [];                // every createNewSequenceFromClips() call
   const created = [];               // every createBin() call, as "parent/child"
   const selectedBins = [];          // every bin.select() call (reveal)
   function makeBin(name, kids) {
@@ -117,13 +121,23 @@ function setup() {
       },
       get activeSequence() { return activeSequence; },
       set activeSequence(s) { activeSequence = s; },
-      openSequence: () => {}
+      openSequence: () => {},
+      // Real Premiere: a new sequence matching the first clip, the items laid on
+      // V1 (video) and A1 (audio), created inside destBin.
+      createNewSequenceFromClips(name, items, destBin) {
+        const inner = sequences.find(q => q.projectItem === items[0]);
+        const g = inner.getSettings();
+        const seq = makeSeq(name, g.videoFrameWidth, g.videoFrameHeight,
+                            [items.map(it => [it.name, null])], [items.map(it => it.name)]);
+        frames.push({ name, bin: destBin ? destBin.name : null, seq });
+        return seq;
+      }
     },
     getCurrentProjectViewSelection: () => selection
   };
 
   return {
-    makeSeq, makeBin, moves, rootChildren, created, selectedBins,
+    makeSeq, makeBin, moves, rootChildren, created, selectedBins, frames,
     select: (items) => { selection = items; },
     setActive: (s) => { activeSequence = s; }
   };
@@ -574,8 +588,31 @@ test("MTG makes one 4:5 Mintegral per source in Timeline/Mintegral/vN", () => {
   teamProject(env, 22);
   const res = JSON.parse(RSZ_runResizeMTG(1, 0.3));
   assert.strictEqual(res.platform, "MTG");
-  assert.strictEqual(res.results.length, 3);
-  res.results.forEach(r => {
+  assert.strictEqual(res.results.length, 6);                 // 3 × (4:5 + its 16:9 frame)
+  const tall = res.results.filter(r => !r.frame);
+  const wide = res.results.filter(r => r.frame);
+  assert.strictEqual(tall.length, 3);
+  // each 4:5 is followed by its own 1920×1080 frame, same name rule, same bin
+  wide.forEach((r, i) => {
+    assert.ok(!r.error, r.error);
+    assert.strictEqual(r.ratio, "16-9");
+    assert.strictEqual(r.name, tall[i].name.replace(/_1080x1350$/, "_1920x1080"));
+    assert.strictEqual(r.bin, "Timeline/Mintegral/v22");
+  });
+  assert.strictEqual(env.frames.length, 3);
+  env.frames.forEach((f, i) => {
+    const st = f.seq.getSettings();
+    assert.deepStrictEqual([st.videoFrameWidth, st.videoFrameHeight], [1920, 1080]);
+    assert.strictEqual(f.bin, "v22");
+    // the 4:5 sequence sits alone on V1 and A1, fit to frame (1350 -> 1080 = 80%)
+    const v1 = f.seq.videoTracks[0].clips;
+    assert.strictEqual(v1.numItems, 1);
+    assert.strictEqual(v1[0].name, tall[i].name);
+    assert.strictEqual(v1[0].scale(), 80);
+    assert.strictEqual(v1[0].y(), 0.5);
+    assert.strictEqual(f.seq.audioTracks[0].clips[0].name, tall[i].name);
+  });
+  tall.forEach(r => {
     assert.strictEqual(r.ratio, "4-5");
     assert.ok(/^M_Veracomfort_v22\.[0-2]_1080x1350$/.test(r.name), r.name);
     assert.strictEqual(r.moved, 2);                       // text + MOGRT to the 4:5 guide
@@ -592,8 +629,10 @@ test("MTG on a 4:5 source makes an untouched copy", () => {
   env.rootChildren.push(env.makeBin("Timeline", [env.makeBin("FB", [env.makeBin("v5", [seq.projectItem])])]));
   env.select([seq.projectItem]);
   const res = JSON.parse(RSZ_runResize("MTG", "4-5", 1, 0.5, 0.3, 0.5, 0.5));
-  assert.strictEqual(res.results.length, 1);
+  assert.strictEqual(res.results.length, 2);
   const r = res.results[0];
+  assert.strictEqual(res.results[1].name, "M_Brand_v5.0_1920x1080");
+  assert.strictEqual(env.frames[0].seq.videoTracks[0].clips[0].scale(), 80);
   assert.strictEqual(r.copy, true);
   assert.strictEqual(r.moved, 0);
   assert.strictEqual(r.name, "M_Brand_v5.0_1080x1350");
@@ -605,4 +644,77 @@ test("MTG on a 16:9 source explains it only resizes to 1:1", () => {
   landscapeProject(env);
   const res = JSON.parse(RSZ_runResize("MTG", "4-5", 1, 0.5, 0.5, 0.5, 0.5));
   assert.strictEqual(res.results[0].error, "SOURCE_LIMIT");
+});
+
+test("MTG still keeps the 4:5 when the host can't build the 16:9 frame", () => {
+  const env = setup();
+  const seq = env.makeSeq("SoftyGrace v31.2 [a][b]", 1080, 1920);
+  env.rootChildren.push(seq.projectItem);
+  env.select([seq.projectItem]);
+  delete app.project.createNewSequenceFromClips;
+  const res = JSON.parse(RSZ_runResizeMTG(1, 0.3));
+  assert.strictEqual(res.results.length, 2);
+  assert.strictEqual(res.results[0].name, "M_SoftyGrace_v31.2_1080x1350");
+  assert.ok(!res.results[0].error);
+  assert.strictEqual(res.results[1].error, "FRAME_UNSUPPORTED");
+});
+
+test("FB and PIN never build a 16:9 frame; GG only when 16:9 is ticked", () => {
+  const env = setup();
+  teamProject(env, 22);
+  JSON.parse(RSZ_runResize("FB", "", 1, 0.5, 0.3, 0.5, 0.5));
+  JSON.parse(RSZ_runResize("PIN", "", 1, 0.5, 0.3, 0.5, 0.5));
+  JSON.parse(RSZ_runResize("GG", "", 1, 0.5, 0.3, 0.5, 0.5));
+  JSON.parse(RSZ_runResize("GG", "4-5,1-1", 1, 0.5, 0.3, 0.5, 0.5));
+  assert.strictEqual(env.frames.length, 0);
+});
+
+test("GG 16:9 ticked: a 1920×1080 '… 16x9 GG' frame holding the 4:5 GG", () => {
+  const env = setup();
+  teamProject(env, 22);
+  const res = JSON.parse(RSZ_runResize("GG", "4-5,1-1,16-9", 1, 0.5, 0.3, 0.5, 0.5));
+  assert.strictEqual(res.results.length, 9);                // 3 × (4:5, 1:1, 16:9)
+  const wide = res.results.filter(r => r.frame);
+  assert.strictEqual(wide.length, 3);
+  wide.forEach((r, i) => {
+    assert.ok(!r.error, r.error);
+    assert.ok(/ 16x9 GG$/.test(r.name), r.name);
+    assert.strictEqual(r.bin, "Timeline/Google/22x");
+    const f = env.frames[i];
+    const st = f.seq.getSettings();
+    assert.deepStrictEqual([st.videoFrameWidth, st.videoFrameHeight], [1920, 1080]);
+    const v1 = f.seq.videoTracks[0].clips;
+    assert.strictEqual(v1.numItems, 1);
+    assert.ok(/ 4x5 GG$/.test(v1[0].name), v1[0].name);      // the 4:5 GG, not the source
+    assert.strictEqual(v1[0].scale(), 80);
+    assert.strictEqual(f.seq.audioTracks[0].clips[0].name, v1[0].name);
+  });
+});
+
+test("GG 16:9 alone still makes the 4:5 it needs", () => {
+  const env = setup();
+  const seq = env.makeSeq("Brand v3.0 [a]", 1080, 1920);
+  env.rootChildren.push(seq.projectItem);
+  env.select([seq.projectItem]);
+  const res = JSON.parse(RSZ_runResize("GG", "16-9", 1, 0.5, 0.3, 0.5, 0.5));
+  assert.deepStrictEqual(res.results.map(r => r.name), ["Brand v3.0 [a] 4x5 GG", "Brand v3.0 [a] 16x9 GG"]);
+});
+
+test("GG 16:9 on a 4:5 source nests the source itself (no extra copy)", () => {
+  const env = setup();
+  const seq = env.makeSeq("Brand v3.0 [a] 4x5", 1080, 1350);
+  env.rootChildren.push(seq.projectItem);
+  env.select([seq.projectItem]);
+  const res = JSON.parse(RSZ_runResize("GG", "9-16,1-1,16-9", 1, 0.5, 0.3, 0.5, 0.5));
+  assert.deepStrictEqual(res.results.map(r => r.name),
+    ["Brand v3.0 [a] 9x16 GG", "Brand v3.0 [a] 1x1 GG", "Brand v3.0 [a] 16x9 GG"]);
+  assert.strictEqual(env.frames[0].seq.videoTracks[0].clips[0].name, "Brand v3.0 [a] 4x5");
+});
+
+test("GG on a 16:9 source makes no 16:9 frame", () => {
+  const env = setup();
+  landscapeProject(env);
+  const res = JSON.parse(RSZ_runResize("GG", "9-16,4-5,1-1,16-9", 1, 0.5, 0.5, 0.5, 0.5));
+  assert.strictEqual(env.frames.length, 0);
+  assert.ok(res.results.every(r => r.ratio === "1-1"));
 });

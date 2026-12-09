@@ -465,6 +465,96 @@ function RSZ_layoutClips(dup, bgTrack, guideY) {
   return moved;
 }
 
+// ---- Mintegral 16:9 frame ----------------------------------------------------
+// Mintegral runs landscape: every MTG 4:5 output also gets a blank 1920×1080
+// sequence (30 fps, square pixels, progressive, 48 kHz — the team's "New
+// Sequence" settings) with the 4:5 sequence nested on V1/A1, fit to frame, so
+// the editor only has to add the side images. Named by the same rule with the
+// 16:9 size: "M_SoftyGrace_v1.1_1920x1080".
+var RSZ_FRAME = { w: 1920, h: 1080, fps: 30 };
+var RSZ_TICKS_PER_SECOND = 254016000000;
+
+// Frame size first (the one setting every host honours, and verified), then
+// the rest of the team's preset in a separate best-effort pass — a host that
+// rejects e.g. a frame-rate change must not cost us the frame itself.
+function RSZ_applyFrameSettings(seq) {
+  if (!RSZ_setFrameSize(seq, RSZ_FRAME.w, RSZ_FRAME.h)) { return false; }
+  try {
+    var st = seq.getSettings(), touched = false;
+    if ("previewFrameWidth" in st) { st.previewFrameWidth = RSZ_FRAME.w; st.previewFrameHeight = RSZ_FRAME.h; touched = true; }
+    if ("videoFieldType" in st) { st.videoFieldType = 0; touched = true; }              // progressive
+    if ("compositeLinearColor" in st) { st.compositeLinearColor = true; touched = true; }
+    if ("maximumBitDepth" in st) { st.maximumBitDepth = false; touched = true; }
+    if ("maximumRenderQuality" in st) { st.maximumRenderQuality = false; touched = true; }
+    if (touched) { seq.setSettings(st); }
+  } catch (e1) {}
+  try {
+    var st2 = seq.getSettings();
+    var want = String(RSZ_TICKS_PER_SECOND / RSZ_FRAME.fps);
+    if (st2.videoFrameRate && String(st2.videoFrameRate.ticks) !== want && typeof Time !== "undefined") {
+      var t = new Time(); t.ticks = want; st2.videoFrameRate = t;
+      seq.setSettings(st2);
+    }
+  } catch (e2) {}
+  var chk = seq.getSettings();
+  return (chk.videoFrameWidth === RSZ_FRAME.w && chk.videoFrameHeight === RSZ_FRAME.h);
+}
+
+// Scale every clip on V1 so the nested w×h sequence fits the frame, centred.
+function RSZ_fitV1(seq, w, h) {
+  var pct = RSZ.fitScale(w, h, RSZ_FRAME.w, RSZ_FRAME.h);
+  if (!seq.videoTracks.numTracks) { return 0; }
+  var clips = seq.videoTracks[0].clips, n = 0;
+  for (var c = 0; c < clips.numItems; c++) {
+    var motion = RSZ_findComponent(clips[c], "Motion");
+    if (!motion) { continue; }
+    var sc = RSZ_findProp(motion, "Scale"), pos = RSZ_findProp(motion, "Position");
+    if (sc) { sc.setValue(pct, true); n++; }
+    if (pos) { pos.setValue([0.5, 0.5], true); }
+  }
+  return n;
+}
+
+// Build the 1920×1080 frame around `inner` (a finished 4:5 sequence, or the
+// source itself when it already is 4:5), name it `name` and file it in
+// `destBin`. Returns a JSON result item; never throws.
+function RSZ_makeFrame(inner, baseName, name, destBin, destLabel) {
+  var src = ',"src":"' + RSZ_esc(baseName) + '"', frame = null;
+  try {
+    var g = RSZ_seqGeom(inner);
+    if (typeof app.project.createNewSequenceFromClips !== "function") {
+      return '{"ratio":"16-9","frame":true' + src + ',"error":"FRAME_UNSUPPORTED"}';
+    }
+    var before = RSZ_sequenceIdSet();
+    frame = app.project.createNewSequenceFromClips(name, [inner.projectItem], destBin || undefined);
+    if (!frame || !frame.sequenceID) {
+      frame = null;
+      var seqs = app.project.sequences;
+      for (var i = 0; i < seqs.numSequences; i++) {
+        if (!before[seqs[i].sequenceID]) { frame = seqs[i]; break; }
+      }
+    }
+    if (!frame) { return '{"ratio":"16-9","frame":true' + src + ',"error":"FRAME_FAILED"}'; }
+    frame.name = name;
+    if (!RSZ_applyFrameSettings(frame)) {
+      return '{"ratio":"16-9","frame":true' + src + ',"error":"FRAME_SIZE_FAILED","orphan":"' + RSZ_esc(name) + '"}';
+    }
+    RSZ_fitV1(frame, g.w, g.h);
+    var binName = "", binId = "";
+    if (RSZ_moveSeqToBin(frame, destBin)) {
+      binName = destLabel || String(destBin.name);
+      try { binId = String(destBin.nodeId); } catch (ie) {}
+    }
+    return '{"ratio":"16-9","frame":true,"name":"' + RSZ_esc(name) + '"' + src + ',"moved":0'
+         + (binName ? ',"bin":"' + RSZ_esc(binName) + '"' : '')
+         + (binId ? ',"binId":"' + RSZ_esc(binId) + '"' : '')
+         + ',"seqId":"' + RSZ_esc(String(frame.sequenceID)) + '"}';
+  } catch (fe) {
+    return '{"ratio":"16-9","frame":true' + src + ',"error":"' + RSZ_esc(String(fe)) + '"'
+         + (frame ? ',"orphan":"' + RSZ_esc(name) + '"' : '') + '}';
+  }
+}
+
 // Duplicate `sourceSeq`, reframe to `tgtRatio`, rename with the platform tag,
 // move it into `destBin` (its platform/version bin, else the source's own bin;
 // null = leave at root) and lay out
@@ -472,7 +562,10 @@ function RSZ_layoutClips(dup, bgTrack, guideY) {
 // global). Isolated so one failing target never aborts the batch.
 // `copyOnly`: the target IS the source's ratio — duplicate, rename and file it,
 // but leave frame size and every clip exactly as they are.
-function RSZ_makeVariant(sourceSeq, baseName, tgtRatio, platform, bgTrack, guideY, destBin, destLabel, copyOnly) {
+// `extra` (optional array): MTG pushes its 16:9 frame result here.
+// `made` (optional object): receives .seq = the finished sequence, so a later
+// GG 16:9 frame can nest it.
+function RSZ_makeVariant(sourceSeq, baseName, tgtRatio, platform, bgTrack, guideY, destBin, destLabel, copyOnly, extra, made) {
   var tgt = RSZ.RATIOS[tgtRatio];
   var src = ',"src":"' + RSZ_esc(baseName) + '"';   // which selected sequence this came from
   var dup = null; // visible in catch so a stranded duplicate can be reported
@@ -497,6 +590,10 @@ function RSZ_makeVariant(sourceSeq, baseName, tgtRatio, platform, bgTrack, guide
       try { binId = String(destBin.nodeId); } catch (ie) {}
     }
     var moved = copyOnly ? 0 : RSZ_layoutClips(dup, bgTrack, guideY);
+    if (platform === "MTG" && extra) {
+      extra.push(RSZ_makeFrame(dup, baseName, RSZ.mintegralName(baseName, "16-9"), destBin, destLabel));
+    }
+    if (made) { made.seq = dup; }
     return '{"ratio":"' + tgtRatio + '","name":"' + RSZ_esc(dup.name) + '"' + src
          + ',"moved":' + moved + (copyOnly ? ',"copy":true' : '')
          + (binName ? ',"bin":"' + RSZ_esc(binName) + '"' : '')
@@ -584,10 +681,23 @@ function RSZ_runResize(platform, wantedCsv, bgTrack, guide9, guide45, guide11, g
     try { route = RSZ_routeBin(j, platform, routeCache); } catch (re) { route = null; }
     var destBin = route ? route.bin : j.bin;
     if (route && !firstDest) { firstDest = route.bin; }
+    var outputs = {};   // ratio -> finished sequence, for the 16:9 frame
     for (var t = 0; t < targets.length; t++) {
+      var label = route ? route.path : "";
+      if (RSZ.isFrame(targets[t])) {
+        var innerRatio = RSZ.PLATFORM_FRAME[platform];
+        var inner = outputs[innerRatio] || (innerRatio === j.ratio ? j.seq : null);
+        parts.push(inner
+          ? RSZ_makeFrame(inner, j.name, RSZ.buildName(j.name, targets[t], platform), destBin, label)
+          : '{"ratio":"16-9","frame":true,"src":"' + RSZ_esc(j.name) + '","error":"FRAME_NO_INNER"}');
+        continue;
+      }
+      var extra = [], made = {};
       parts.push(RSZ_makeVariant(j.seq, j.name, targets[t], platform, bgTrack,
-                                 guideByRatio[targets[t]], destBin, route ? route.path : "",
-                                 RSZ.isCopy(platform, j.ratio, targets[t])));
+                                 guideByRatio[targets[t]], destBin, label,
+                                 RSZ.isCopy(platform, j.ratio, targets[t]), extra, made));
+      if (made.seq) { outputs[targets[t]] = made.seq; }
+      for (var x = 0; x < extra.length; x++) { parts.push(extra[x]); }
     }
   }
   RSZ_makeActive(jobs[0].seq);
@@ -596,7 +706,8 @@ function RSZ_runResize(platform, wantedCsv, bgTrack, guide9, guide45, guide11, g
        + '","from":"' + src.from + '","results":[' + parts.join(",") + '],"error":null}';
 }
 
-// Thin wrappers — "all targets this platform offers".
+// Thin wrappers — "all targets this platform offers" (a blank list never adds
+// copies or the GG 16:9 frame; the panel passes its ticked list explicitly).
 function RSZ_runResizeGG(bgTrack, guide9, guide45, guide11) {
   return RSZ_runResize("GG", "", bgTrack, guide9, guide45, guide11, 0.5);
 }

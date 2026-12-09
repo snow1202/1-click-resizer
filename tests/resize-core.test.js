@@ -277,3 +277,15 @@ test("MTG (Mintegral) makes one 4:5 named M_<Brand>_<VideoID>_1080x1350", () => 
   assert.strictEqual(RSZ.platformBinName("MTG", ["Google", "Facebook"]), "Mintegral");
   assert.strictEqual(RSZ.platformBinName("MTG", ["GG", "FB"]), "MTG");
 });
+
+test("GG 16:9 frame: needs the 4:5, never for a 16:9 source, named … 16x9 GG", () => {
+  assert.deepStrictEqual(RSZ.targetsFor("GG", "9-16", ["16-9"]), ["4-5", "16-9"]);
+  assert.deepStrictEqual(RSZ.targetsFor("GG", "9-16", ["1-1", "16-9"]), ["1-1", "4-5", "16-9"]);
+  assert.deepStrictEqual(RSZ.targetsFor("GG", "4-5", ["1-1", "16-9"]), ["1-1", "16-9"]);   // source is the 4:5
+  assert.deepStrictEqual(RSZ.targetsFor("GG", "16-9", ["16-9"]), []);
+  assert.strictEqual(RSZ.isCopy("GG", "16-9", "16-9"), false);
+  assert.ok(RSZ.isFrame("16-9"));
+  assert.strictEqual(RSZ.buildName("SoftyGrace v1.1 [a][b] 9x16", "16-9", "GG"), "SoftyGrace v1.1 [a][b] 16x9 GG");
+  assert.strictEqual(RSZ.fitScale(1080, 1350, 1920, 1080), 80);
+  assert.deepStrictEqual(RSZ.targetsFor("FB", "9-16"), ["4-5"]);
+});
