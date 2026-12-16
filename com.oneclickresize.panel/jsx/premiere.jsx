@@ -294,13 +294,19 @@ function RSZ_ensureChildBin(parent, name) {
 // Where a variant of `job` belongs:  Timeline/<Platform>/[vN/]<22x | v22>.
 // Returns { bin, path } or null — null means "keep the old behaviour" (the
 // source's own bin): no version in the name, or no Timeline/Sequence bin.
+// APP without a version goes straight into the Applovin bin, unless the source
+// already lives somewhere inside it (e.g. Applovin/vs2).
 // `cache` (per run) stops a batch of 22.0/22.1/22.2 from planning — or
 // creating — the same bin three times.
 function RSZ_routeBin(job, platform, cache) {
   var n = RSZ.versionOf(job.name);
-  if (n === null) { return null; }
-
   var root = null, i;
+  if (n === null) {
+    if (platform !== "APP") { return null; }
+    for (i = 0; i < job.path.length; i++) {
+      if (RSZ.isPlatformBinName(job.path[i].name, platform)) { return null; }
+    }
+  }
   for (i = 0; i < job.path.length; i++) {                 // nearest ancestor first
     if (RSZ.isRootBinName(job.path[i].name)) { root = job.path[i]; break; }
   }
@@ -321,15 +327,18 @@ function RSZ_routeBin(job, platform, cache) {
   if (!plat) { plat = RSZ_ensureChildBin(root, platName); }
   if (!plat) { cache[key] = null; return null; }
 
-  var plan = RSZ.planVersionBin(RSZ_binTree(plat, 4), n);
-  var bin = plan.existing ? plan.existing.item : RSZ_ensureChildBin(plan.home.item, plan.name);
+  var bin = plat, plan = null;
+  if (n !== null) {
+    plan = RSZ.planVersionBin(RSZ_binTree(plat, 4), n);
+    bin = plan.existing ? plan.existing.item : RSZ_ensureChildBin(plan.home.item, plan.name);
+  }
   if (!bin) { cache[key] = null; return null; }
 
   // Readable path for the panel: Timeline/Facebook/v3/22x.
   var segs = [], hop = RSZ_binPath(bin);
   for (i = 0; i < hop.length; i++) { segs.push(String(hop[i].name)); }
   segs.push(String(bin.name));
-  var hit = { bin: bin, path: segs.join("/"), created: !plan.existing };
+  var hit = { bin: bin, path: segs.join("/"), created: !!(plan && !plan.existing) };
   cache[key] = hit;
   return hit;
 }
@@ -605,6 +614,15 @@ function RSZ_makeVariant(sourceSeq, baseName, tgtRatio, platform, bgTrack, guide
   }
 }
 
+// Is there already a sequence called exactly `name`?
+function RSZ_seqNameExists(name) {
+  var seqs = app.project.sequences;
+  for (var i = 0; i < seqs.numSequences; i++) {
+    try { if (String(seqs[i].name) === name) { return true; } } catch (e) {}
+  }
+  return false;
+}
+
 // Snapshot every selected sequence's identity BEFORE any cloning: clone() adds
 // items to the project, which grows the bin tree and can change the Project
 // panel selection out from under us. Each job carries its own ratio, geometry
@@ -639,11 +657,11 @@ function RSZ_parseList(csv) {
   return out;
 }
 
-// The one entry point. `platform` is "GG" | "FB" | "PIN" | "MTG"; `wantedCsv` is the
+// The one entry point. `platform` is "GG" | "FB" | "PIN" | "MTG" | "APP"; `wantedCsv` is the
 // ticked ratio list (blank = all of that platform's ratios). Every selected
 // sequence is processed, each with its own ratio, guide and bin; a source whose
 // ratio isn't recognised is reported on its own row instead of aborting the run.
-// PIN is the exception that needs no known source ratio — it always makes 2:3.
+// PIN and APP need no known source ratio: PIN always makes 2:3, APP copies as-is.
 function RSZ_runResize(platform, wantedCsv, bgTrack, guide9, guide45, guide11, guide23) {
   bgTrack = RSZ_normBgTrack(bgTrack);
   var guideByRatio = {
@@ -651,7 +669,7 @@ function RSZ_runResize(platform, wantedCsv, bgTrack, guide9, guide45, guide11, g
     "1-1":  RSZ_guideOf(guide11), "2-3": RSZ_guideOf(guide23)
   };
   var wanted = RSZ_parseList(wantedCsv);
-  var needsRatio = (platform !== "PIN");
+  var needsRatio = (platform !== "PIN" && platform !== "APP");
 
   var src = RSZ_resolveSources();
   if (!src.seqs.length) { return '{"ok":false,"error":"NO_ACTIVE_SEQUENCE",' + RSZ_sourceDiag() + '}'; }
@@ -675,6 +693,15 @@ function RSZ_runResize(platform, wantedCsv, bgTrack, guide9, guide45, guide11, g
     if (!targets.length) {
       parts.push('{"src":"' + RSZ_esc(j.name) + '","error":"NO_TARGET_SELECTED"}');
       continue;
+    }
+    // An APP copy has no ratio label to tell it apart, so never make a second one
+    // of the same name (also covers picking a sequence that is already Applovin).
+    if (platform === "APP") {
+      var appName = RSZ.applovinName(j.name);
+      if (RSZ_seqNameExists(appName)) {
+        parts.push('{"src":"' + RSZ_esc(j.name) + '","name":"' + RSZ_esc(appName) + '","error":"ALREADY_EXISTS"}');
+        continue;
+      }
     }
     // Route to Timeline/<Platform>/<22x>; fall back to the source's own bin.
     var route = null;
@@ -719,4 +746,7 @@ function RSZ_runResizePIN(bgTrack, guide23) {
 }
 function RSZ_runResizeMTG(bgTrack, guide45) {
   return RSZ_runResize("MTG", "4-5", bgTrack, 0.5, guide45, 0.5, 0.5);
+}
+function RSZ_runResizeAPP() {
+  return RSZ_runResize("APP", "same", 1, 0.5, 0.5, 0.5, 0.5);
 }

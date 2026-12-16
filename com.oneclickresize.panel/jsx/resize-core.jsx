@@ -35,8 +35,13 @@ var RSZ = (function () {
     "GG":  ["9-16", "4-5", "1-1", "16-9"],   // Google (16-9 = landscape frame)
     "FB":  ["9-16", "4-5"],          // Facebook
     "PIN": ["2-3"],                  // Pinterest
-    "MTG": ["4-5"]                   // Mintegral
+    "MTG": ["4-5"],                  // Mintegral
+    "APP": ["same"]                  // Applovin: a plain copy, whatever the size
   };
+
+  // The "same" target keeps the source's own frame size: duplicate, rename, file.
+  // It is not a ratio, so it works for any source (even an unrecognised one).
+  var SAME_TARGET = "same";
 
   // Platforms where ticking the source's OWN ratio makes a plain copy (no
   // reframe, no layout) — e.g. GG on a 9:16 source with 9:16 ticked gives a
@@ -170,6 +175,7 @@ var RSZ = (function () {
   }
 
   function isCopy(platform, sourceRatio, target) {
+    if (target === SAME_TARGET) { return true; }
     return !!(PLATFORM_COPY_SAME[platform] && sourceRatio && target === sourceRatio && target !== FRAME_TARGET);
   }
 
@@ -195,10 +201,18 @@ var RSZ = (function () {
   // platform (optional) appends a trailing tag, e.g. "GG" -> "... 4x5 GG".
   function buildName(originalName, targetLabel, platform) {
     if (platform === "MTG") { return mintegralName(originalName, targetLabel); }
+    if (platform === "APP") { return applovinName(originalName); }
     var suffix = LABELS[targetLabel] || targetLabel;
     var out = stripTrailingRatioLabel(originalName) + " " + suffix;
     if (platform) { out += " " + (PLATFORM_SUFFIX[platform] || platform); }
     return out;
+  }
+
+  // Applovin: "<original name> Applovin", no ratio label. A "9x16 GG"-style label
+  // on the source is replaced, and an existing "Applovin" is never doubled.
+  function applovinName(originalName) {
+    var s = stripTrailingRatioLabel(originalName).replace(/\s+applovin\s*$/i, "");
+    return rtrimSpaces(s) + " Applovin";
   }
 
   // Scale percent that fits a w×h picture inside a fw×fh frame ("Fit to
@@ -260,7 +274,8 @@ var RSZ = (function () {
     GG:  ["Google", "GG"],
     FB:  ["Facebook", "FB", "Meta"],
     PIN: ["Pinterest", "PIN"],
-    MTG: ["Mintegral", "MTG"]
+    MTG: ["Mintegral", "MTG"],
+    APP: ["Applovin", "APP"]
   };
 
   function lc(s) { return String(s === undefined || s === null ? "" : s).toLowerCase().replace(/^\s+|\s+$/g, ""); }
@@ -377,9 +392,11 @@ var RSZ = (function () {
     stripTrailingRatioLabel: stripTrailingRatioLabel,
     buildName: buildName,
     mintegralName: mintegralName,
+    applovinName: applovinName,
     fitScale: fitScale,
     isFrame: isFrame,
     FRAME_TARGET: FRAME_TARGET,
+    SAME_TARGET: SAME_TARGET,
     PLATFORM_FRAME: PLATFORM_FRAME,
     clamp01: clamp01,
     PLATFORM_TAGS: PLATFORM_TAGS,

@@ -2,6 +2,11 @@
 // short lines per version. publish.sh refuses to release a version that has
 // no entry here, so add one BEFORE running it.
 window.RSZ_CHANGELOG = [
+  { v: "1.17.0", date: "2026-12-16", notes: [
+    "Thêm nút APP · Applovin: nhân bản y nguyên sequence (mọi size), tên gốc + đuôi \"Applovin\"",
+    "Tự xếp vào Bin Timeline › Applovin › vN; đã có bản cùng tên thì bỏ qua",
+    "Sửa lỗi: bỏ tick ô 16:9 của GG giờ được nhớ sau khi mở lại panel"
+  ] },
   { v: "1.16.0", date: "2026-12-09", notes: [
     "MTG: tạo thêm sequence khung 1920×1080 (30fps) chứa bản 4:5 ở V1/A1, fit to frame",
     "Khung đặt tên M_Brand_vX_1920x1080, xếp cùng Bin với bản 4:5 — chỉ việc thêm ảnh 2 bên",

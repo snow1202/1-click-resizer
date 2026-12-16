@@ -289,3 +289,22 @@ test("GG 16:9 frame: needs the 4:5, never for a 16:9 source, named … 16x9 GG",
   assert.strictEqual(RSZ.fitScale(1080, 1350, 1920, 1080), 80);
   assert.deepStrictEqual(RSZ.targetsFor("FB", "9-16"), ["4-5"]);
 });
+
+test("APP (Applovin) is a plain copy named '<original> Applovin'", () => {
+  const name = "DaisyBra v94.0 [c.phuong.mainguyen][tung.thanhnguyen]";
+  // any source, recognised or not, gives exactly one untouched copy
+  ["9-16", "4-5", "1-1", "16-9", null].forEach(r => {
+    assert.deepStrictEqual(RSZ.targetsFor("APP", r, ["same"]), ["same"]);
+    assert.deepStrictEqual(RSZ.targetsFor("APP", r, null), ["same"]);
+    assert.strictEqual(RSZ.isCopy("APP", r, "same"), true);
+  });
+  assert.strictEqual(RSZ.buildName(name, "same", "APP"), name + " Applovin");
+  // another platform's label is replaced, "Applovin" is never doubled
+  assert.strictEqual(RSZ.buildName(name + " 9x16 GG", "same", "APP"), name + " Applovin");
+  assert.strictEqual(RSZ.buildName(name + " 4x5", "same", "APP"), name + " Applovin");
+  assert.strictEqual(RSZ.buildName(name + " Applovin ", "same", "APP"), name + " Applovin");
+  // bins: Applovin / APP, following the project's own convention
+  assert.ok(RSZ.isPlatformBinName("AppLovin", "APP"));
+  assert.strictEqual(RSZ.platformBinName("APP", ["Google", "Facebook"]), "Applovin");
+  assert.strictEqual(RSZ.platformBinName("APP", ["GG", "FB"]), "APP");
+});

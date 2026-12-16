@@ -75,9 +75,9 @@ html,body{height:100%;margin:0}
 .modeseg .seg:hover{color:var(--txt)}
 .modeseg .seg.active{color:var(--accent);border-color:var(--accent-line);background:var(--accent-deep)}
 .modeseg .seg b{font-weight:inherit}
-/* Four channels don't fit "GG · Google" in a narrow panel: keep just the tag
+/* Five channels don't fit "GG · Google" in a narrow panel: keep just the tag
    (the tooltip names the channel). */
-@media (max-width:440px){.modeseg .seg .full{display:none}}
+@media (max-width:600px){.modeseg .seg .full{display:none}}
 .resize{width:100%;border:1.5px solid var(--accent);background:linear-gradient(180deg,var(--accent-btn-a),var(--accent-btn-b));color:var(--accent);
   font-family:var(--sans);font-weight:600;font-size:14px;letter-spacing:.14em;text-transform:uppercase;
   padding:15px 0;border-radius:var(--r);cursor:pointer;transition:transform .08s ease,box-shadow .18s ease,background .18s ease}

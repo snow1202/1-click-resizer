@@ -198,7 +198,7 @@
         '<span class="ostatus"><span class="dot"></span>' + (ok ? "DONE" : "ERROR") + '</span>';
       row.querySelector(".oinfo b").textContent =
         r.name || r.src || (RATIO_DISPLAY[r.ratio] || r.ratio);
-      var sub = RATIO_DISPLAY[r.ratio] || r.ratio || "";
+      var sub = r.ratio === "same" ? "nguyên size" : (RATIO_DISPLAY[r.ratio] || r.ratio || "");
       if (ok && r.frame) { sub += " · khung trống, bản 4:5 ở V1/A1 (fit to frame)"; }
       else if (ok && r.copy) { sub += " · bản sao, không resize"; }
       else if (ok && r.moved) { sub += " · đã canh " + r.moved + " lớp"; }
@@ -210,6 +210,8 @@
           ? "bỏ qua — nguồn " + (CHIP_LABEL[r.ratio] || r.ratio) + " chỉ resize được sang "
             + String(r.allowed || "").split(",").map(function (k) { return CHIP_LABEL[k] || k; }).join(" / ")
             + " (chế độ GG)"
+          : r.error === "ALREADY_EXISTS"
+          ? "bỏ qua — đã có sequence cùng tên (xoá bản cũ nếu muốn tạo lại)"
           : r.error === "FRAME_UNSUPPORTED"
           ? "chưa tạo được khung 16:9 — Premiere bản này thiếu lệnh tạo sequence, anh tạo tay giúp"
           : r.error === "FRAME_NO_INNER"
@@ -302,16 +304,17 @@
   }
 
   // What each button can produce; mirrors RSZ.PLATFORM_TARGETS in the jsx layer.
-  var MODE_TARGETS = { GG: ["9-16", "4-5", "1-1", "16-9"], FB: ["9-16", "4-5"], PIN: ["2-3"], MTG: ["4-5"] };
+  var MODE_TARGETS = { GG: ["9-16", "4-5", "1-1", "16-9"], FB: ["9-16", "4-5"], PIN: ["2-3"], MTG: ["4-5"], APP: ["same"] };
   var MODE_SUB = {
     GG: "Google · 9:16 / 4:5 / 1:1 / 16:9",
     FB: "Facebook · 9:16 / 4:5",
     PIN: "Pinterest · 2:3",
-    MTG: "Mintegral · 4:5 + khung 16:9"
+    MTG: "Mintegral · 4:5 + khung 16:9",
+    APP: "Applovin · bản sao, giữ nguyên size"
   };
   var CHIP_LABEL = { "9-16": "9:16", "4-5": "4:5", "1-1": "1:1", "2-3": "2:3", "16-9": "16:9" };
 
-  // The ratios the user left ticked for this mode. PIN and MTG have a single
+  // The ratios the user left ticked for this mode. PIN, MTG and APP have a single
   // fixed output, so they ignore the chips entirely. Hidden ratios stay in the list on purpose:
   // in a mixed batch a ratio that is the source for one sequence is still a
   // valid target for another, and the jsx drops it per-sequence anyway.
@@ -330,7 +333,7 @@
   // the ratio. With a mixed selection each ratio is still a real target.
   var MODE_COPY_SAME = { GG: true, MTG: true };   // mirrors RSZ.PLATFORM_COPY_SAME
   // Modes with one fixed output: no chips to choose from.
-  var SINGLE_OUTPUT = { PIN: true, MTG: true };
+  var SINGLE_OUTPUT = { PIN: true, MTG: true, APP: true };
 
   function isSourceChip(key) {
     var src = window.RSZ_SRC_RATIOS || [];
@@ -363,7 +366,7 @@
     return out;
   }
 
-  // Chips for the current mode. Hidden for PIN / MTG (nothing to choose).
+  // Chips for the current mode. Hidden for PIN / MTG / APP (nothing to choose).
   function renderTargets() {
     var box = document.getElementById("targets");
     if (!box) { return; }
@@ -402,7 +405,7 @@
   // Reflect the current mode on the toggle, the chips and the button sub-label.
   function renderMode() {
     var mode = window.RSZ_MODE;
-    var ids = { GG: "mode-gg", FB: "mode-fb", PIN: "mode-pin", MTG: "mode-mtg" };
+    var ids = { GG: "mode-gg", FB: "mode-fb", PIN: "mode-pin", MTG: "mode-mtg", APP: "mode-app" };
     for (var k in ids) {
       if (!ids.hasOwnProperty(k)) { continue; }
       var el = document.getElementById(ids[k]);
@@ -421,7 +424,7 @@
 
   window.initPanel = function () {
     document.getElementById("go").addEventListener("click", run);
-    var segIds = { GG: "mode-gg", FB: "mode-fb", PIN: "mode-pin", MTG: "mode-mtg" };
+    var segIds = { GG: "mode-gg", FB: "mode-fb", PIN: "mode-pin", MTG: "mode-mtg", APP: "mode-app" };
     for (var mk in segIds) {
       if (!segIds.hasOwnProperty(mk)) { continue; }
       (function (m) {
@@ -474,7 +477,8 @@
     window.RSZ_RATIOS = {
       "9-16": r["9-16"] !== false,
       "4-5":  r["4-5"]  !== false,
-      "1-1":  r["1-1"]  !== false
+      "1-1":  r["1-1"]  !== false,
+      "16-9": r["16-9"] !== false
     };
     window.RSZ_ACCENT = (window.RSZ_THEME ? window.RSZ_THEME.apply(s.accent) : (s.accent || null));
     prefsReady = true;

@@ -718,3 +718,51 @@ test("GG on a 16:9 source makes no 16:9 frame", () => {
   assert.strictEqual(env.frames.length, 0);
   assert.ok(res.results.every(r => r.ratio === "1-1"));
 });
+
+test("APP copies every source untouched into Timeline/Applovin/vN", () => {
+  const env = setup();
+  teamProject(env, 22);
+  const res = JSON.parse(RSZ_runResizeAPP());
+  assert.strictEqual(res.platform, "APP");
+  assert.strictEqual(res.results.length, 3);
+  res.results.forEach((r, i) => {
+    assert.ok(!r.error, r.error);
+    assert.strictEqual(r.name, "Veracomfort vid 22." + i + " [c.p][t.n] Applovin");
+    assert.strictEqual(r.copy, true);
+    assert.strictEqual(r.moved, 0);
+    assert.strictEqual(r.bin, "Timeline/Applovin/v22");
+    const made = Object.values(app.project.sequences).find(q => q && q.sequenceID === r.seqId), st = made.getSettings();
+    assert.deepStrictEqual([st.videoFrameWidth, st.videoFrameHeight], [1080, 1920]);
+    assert.strictEqual(made.videoTracks[1].clips[0].y(), 0.5);      // text not moved
+  });
+  assert.deepStrictEqual(env.created, ["Timeline/Applovin", "Applovin/v22"]);
+  assert.strictEqual(env.frames.length, 0);
+  // a second press makes nothing new
+  const again = JSON.parse(RSZ_runResizeAPP());
+  assert.ok(again.results.every(r => r.error === "ALREADY_EXISTS"), JSON.stringify(again.results));
+});
+
+test("APP reuses an existing Applovin/vN bin and accepts any frame size", () => {
+  const env = setup();
+  const seq = env.makeSeq("DaisyBra v94.0 [a][b]", 1200, 628);       // not a ratio we know
+  env.rootChildren.push(env.makeBin("Timeline", [
+    env.makeBin("Facebook", [env.makeBin("v94", [seq.projectItem])]),
+    env.makeBin("Applovin", [env.makeBin("v93"), env.makeBin("v94"), env.makeBin("vs2")])]));
+  env.select([seq.projectItem]);
+  const r = JSON.parse(RSZ_runResizeAPP()).results[0];
+  assert.strictEqual(r.name, "DaisyBra v94.0 [a][b] Applovin");
+  assert.strictEqual(r.bin, "Timeline/Applovin/v94");
+  assert.deepStrictEqual(env.created, []);
+});
+
+test("APP without a version goes to the Applovin bin; inside Applovin it stays put", () => {
+  const env = setup();
+  const a = env.makeSeq("DaisyBra vs5.0 [a]", 1080, 1920), b = env.makeSeq("DaisyBra vs2.1 [a]", 1080, 1920);
+  env.rootChildren.push(env.makeBin("Timeline", [
+    env.makeBin("Facebook", [a.projectItem]),
+    env.makeBin("Applovin", [env.makeBin("vs2", [b.projectItem])])]));
+  env.select([a.projectItem, b.projectItem]);
+  JSON.parse(RSZ_runResizeAPP()).results.forEach(r => assert.ok(!r.error, r.error));
+  assert.deepStrictEqual(env.moves.map(m => m.bin), ["Applovin", "vs2"]);
+  assert.deepStrictEqual(env.created, []);
+});
